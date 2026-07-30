@@ -3,29 +3,41 @@ from dotenv import load_dotenv
 from google.genai import types
 import json
 from pydantic import BaseModel
+from postgresdb import execute_query,get_schema
 
 load_dotenv()
 
-class RequestModel(BaseModel):
+class SchemaResult(BaseModel):
     sql : str
-    question : str
+    question : str 
 
 client = genai.Client()
 
-prompt = input("ask your question: ")
+#prompt = input("ask your question: " )
+schema = get_schema("orders")
 
-response = client.models.generate_content(
-    model="gemini-3.5-flash",
-    contents = prompt,
-    config=types.GenerateContentConfig(
-        response_mime_type="application/json",
-        response_schema = RequestModel
+while True:
+    user_input = input("enter your question: ")
+    if user_input == 'exit':
+        break
+    else:
+        prompt = f"""write a sql based on the question below:
+        {user_input}
+        use below orders table schema
+        {schema}
+        """
 
-    )
-)
+        response = client.models.generate_content(
+            model= 'gemini-3.5-flash',
+            contents= prompt,
+            config= types.GenerateContentConfig(
+                response_mime_type= 'application/json',
+                response_schema = SchemaResult
+            )
+        )
 
-result = json.loads(response.text)
-# print(result.get('message'))
-print(result)
-
-# print(type(response.text))
+        json_response = json.loads(response.text)
+        final_sql= json_response.get("sql")
+        final_result = execute_query(final_sql)
+        #print(final_sql)
+        print(final_result)
